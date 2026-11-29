@@ -15,10 +15,16 @@ class CSVFile:
     FORMAT_NAME = "CSV"
     SUFFIXES = [".csv"]
     BOLDFONT = None
-
+    # Styling functions for CSV: cant do anything, here just for consistency
+    def format_set_row_styles(self:Self,
+                              stylerow: Sequence[type_style],
+                              nrow:int|None = None) -> None:
+        pass
+        
 class WriterCSV(WriterBase, CSVFile): 
     # TODO: Convert to use the DictWriter class (needs data-pre-work to handle duplicate 'keys')
     """ """
+    hdrstyles = None # Dummy variable to consistency
     def __init__(self:Self, filename: str|Path, **kwargs:dict ):
         """Accept the same keyword arguments as pathlib.Path.open()."""
         WriterBase.__init__(self,filename)
@@ -81,15 +87,15 @@ class WriterCSV(WriterBase, CSVFile):
         WriterBase.addrow(self,datarowdict, on_new_field) # Default behavior
         self.save() # CSV saving is fast: we can save after each row
 
-    def add_style(self:Self,styles: dict[str,type_style]):
+    def add_style(self:Self,styles: dict[str,type_style]) -> None:
         pass
 
     def on_insert_columns(self):
         raise NotImplementedError("WriterCSV() does not yet support column insertion.")
 
-    def prep_outrow(self, row):
-        #Overrides writerbase version
-        return row
+    def prep_outrow(self:Self, datarowdict:dict[str,object], empty=""): 
+        #Overrides writerbase version. Nothing to do for CSV
+        return datarowdict
     
     def format_add_row(self, outrow):
         self.writer.writerow(  outrow )

@@ -41,5 +41,5 @@ if __name__ == '__main__':
     insert = itersheets.new_column_action.INSERT
     newfile = itersheets.new_column_action.NEWFILE
     test_write_styles(itersheets.WriterXLSX, "result_style.xlsx", "Excel", insert)
-#    test_write_styles(itersheets.WriterODS, "result_style.ods", "ODS", insert)
+    test_write_styles(itersheets.WriterODS, "result_style.ods", "ODS", insert)
 #    test_write_styles(itersheets.WriterCSV, "result_style.csv", "CSV", newfile)
