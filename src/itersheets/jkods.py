@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 
 # Non-stdlib
-from odfdo import Document, Row, Table
+from odfdo import Document, Row, Table, Style
 
 # My own modules
 from .errors import sheetError
@@ -18,7 +18,7 @@ class ODSFile():
 #    BOLDFONT = None #Font(bold=True)
 
     def __init__(self:Self):
-        self._format_reset()
+        self._format_reset()        
         if self.SUFFIXES and self.fp.suffix.lower() not in self.SUFFIXES: 
             raise sheetError(f"{self.FORMAT_NAME} inputput file name must end in {self.SUFFIXES[0]}. {self.fp} fails")
 
@@ -28,6 +28,7 @@ class ODSFile():
 
     def _format_reset(self:Self):
         self.wb = None
+        self.style_index = {} # Map my styles to ODS styles
         self.table = None
         self.no_data = True # Keep track if any data has been written
         
@@ -81,12 +82,26 @@ class ODSFile():
         self.table.set_row(nrow, row)
         self.no_data = False # Keep track if any data has been written
 
+
     def format_set_row_styles(self:Self,
-                              stylerow: list[type_style],
+                              stylerow: Sequence[type_style],
                               nrow:int = None):
         "If nrow is not given, styles will be applied to the latest output row."
-        for cell in self.table.get_row(nrow):
-            pass
+        # TODO: DOESNT WORK
+        for i, cell in enumerate(self.table.get_row(nrow).cells):
+            # Convert itrsheets.style.Style to odfdo
+            cellstyle = stylerow[i]
+            if cellstyle not in self.style_index:
+                # Create a ODS styke
+                kwargs = {}
+                if cellstyle.bold: 
+                    kwargs["bold"] = True
+                odsstyle = Style(family="table-cell", **kwargs, background_color = "red")
+                style_name = self.wb.insert_style(odsstyle, automatic=True)
+                self.style_index[cellstyle] = style_name
+                print("ADDING STYLE", self.style_index[cellstyle] )
+            ods_style = self.style_index[cellstyle] 
+            cell.style = ods_style
 
     def _format_save(self:Self, filepath:Path) -> None:
         # TODO: ERROR HANDLING ON BAD PATH

@@ -7,7 +7,7 @@ from datetime import datetime
 from .jkods import ODSFile
 from .jkxlsx import XLSXFile
 from .errors import sheetError
-from .style import Style
+from .style import iterStyle
 from .base import new_column_action, WriteOnlySpreadsheet, Spreadsheet
 #from .mytyping import * # For type checking tools
 
@@ -121,11 +121,12 @@ class WriterBase(WriteOnlySpreadsheet):
         # Reopen original filename for data
         self.open("w", fieldnames = newfields, *self.args, **self.kwargs) # Reopen as a new file
 
-    def prep_outrow(self, datarowdict, default=""): 
-        outrow = [default]*len(self.fields)
+    def prep_outrow(self, datarowdict, empty=""): 
+        outrow = [empty]*len(self.fields)
         for colname,value in datarowdict.items():
             pos = self.field2col[colname]
-            outrow[pos] = str(value) if value else ""
+            outrow[pos] = value if value else empty
+#            outrow[pos] = str(value) if value else empty
         return outrow
 
     def writeheader(self:Self) -> None:
@@ -135,8 +136,9 @@ class WriterBase(WriteOnlySpreadsheet):
         else: # Update existing header line
             self.format_set_row_values(0, self.fields)
         if self.hdrstyles:
-            defaultstyle = Style()
-            stylerow = prep_outrow(self.hdrstyles, defaultstyle)
+            defaultstyle = iterStyle()
+            stylerow = self.prep_outrow(self.hdrstyles, defaultstyle)
+#            print("STYLEROW  =", stylerow)
             self.format_set_row_styles(stylerow, 0)
         # Do not save just for a header, wait for a data row
 
