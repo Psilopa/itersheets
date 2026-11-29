@@ -76,10 +76,12 @@ class XLSXFile():
             cell = self.ws.cell(row= nrow+1, column = i+1, value= values[i])
         self.no_data = False # Keep track if any data has been written
                 
-    def format_set_row_styles(self:Self,
-                              stylerow: list[type_style],
-                              nrow:int = None):
+    def format_set_row_styles( self:Self,
+                               stylerow: list[type_style],
+                               row:int|None = None ) -> None:
         "If nrow is not given, styles will be applied to the latest output row."
+        if row is None: nrow = self.ws.max_row-1 # Correcting for 1-based indexing in OpenPyXL
+        else: nrow = row        
         max_col = len(stylerow)
         assert self.ws, "self.ws sould exist when we try to writeheader()."
         for i in range(max_col):# 1-based indexing in Excel
@@ -97,8 +99,8 @@ class XLSXFile():
                           PatternFill(fill_type = "solid",
                                       start_color = cellstyle.bgcolor,
                                       end_color = cellstyle.bgcolor)
-            cell.font = self.font_index[cellstyle]
             cell.fill = self.pattern_index[cellstyle]
+            cell.font = self.font_index[cellstyle]
             
 
     def _format_save(self:Self, filepath:Path) -> None:

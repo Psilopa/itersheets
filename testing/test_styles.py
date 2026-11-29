@@ -10,19 +10,26 @@ def test_write_styles(writeclass, testfile, tformat, on_new_key):
     st.bold = True
     st.italic = True
     st.fontcolor = "00FF00"
-    st.bgcolor = "000088"
+    st.bgcolor = "CCCCFF"
 
-
-    write_type =  "w" # Overwrite
-#    write_type =  "a" # Append
+    rowstyle = style.iterStyle()
+    rowstyle.bold = True
+    rowstyle.fontcolor = "FF99FF"
+    rowstyle.bgcolor = "FFCCCC"
+#    write_type =  "w" # Overwrite
+    write_type =  "a" # Append
     t.open(write_type,["col_foo", "col_bar"])
-    t.hdrstyles = {k:st for k in t.fields}
+
     t.add_row_from_dict({"col_foo":"test1", "col_bar":"test2"}, on_new_key=on_new_key)
     t.add_row_from_dict({"col_foo":"testA", "col_bar":"testB"}, on_new_key=on_new_key)
-    t.add_row_from_dict({"col_foo":"testC", "col_bar":"testC",
-                          "col_baz":"testC"}, on_new_key=on_new_key)
+    t.add_row_from_dict({"col_foo":"testC", "col_bar":"testC", "col_baz":"testC"}, on_new_key=on_new_key)
+    rowstyles = {k:rowstyle for k in t.fields}
+    t.add_style(rowstyles)
     json = '{"col_foo":"jsonD",  "col_baz":"jsonE"}'
     t.add_row_from_json(json, on_new_key=on_new_key)
+
+    # Apply header styles just before saving
+    t.hdrstyles = {k:st for k in t.fields}
     t.save()
     t.close()
     print("END OF TEST\n")

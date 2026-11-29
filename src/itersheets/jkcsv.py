@@ -76,11 +76,13 @@ class WriterCSV(WriterBase, CSVFile):
     def addrow(self:Self,
                datarowdict: dict[str,object],
                on_new_field:str = new_column_action.NEWFILE,
-               formatting: dict[str,object] = None,
                ) -> None:
         # Formatting is just ignored by the CSV writer, but included for consistency
         WriterBase.addrow(self,datarowdict, on_new_field) # Default behavior
         self.save() # CSV saving is fast: we can save after each row
+
+    def add_style(self:Self,styles: dict[str,type_style]):
+        pass
 
     def on_insert_columns(self):
         raise NotImplementedError("WriterCSV() does not yet support column insertion.")
