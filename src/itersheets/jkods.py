@@ -85,8 +85,10 @@ class ODSFile():
 
     def format_set_row_styles(self:Self,
                               stylerow: Sequence[type_style],
-                              nrow:int = None):
+                              nrow:int|None = None) -> None:
         "If nrow is not given, styles will be applied to the latest output row."
+#        if row is None: nrow = self.ws.max_row-1 # Correcting for 1-based indexing in OpenPyXL
+#        else: nrow = row        
         # TODO: DOESNT WORK
         for i, cell in enumerate(self.table.get_row(nrow).cells):
             # Convert itrsheets.style.Style to odfdo

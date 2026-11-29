@@ -77,7 +77,7 @@ class XLSXFile():
         self.no_data = False # Keep track if any data has been written
                 
     def format_set_row_styles( self:Self,
-                               stylerow: list[type_style],
+                               stylerow: Sequence[type_style],
                                row:int|None = None ) -> None:
         "If nrow is not given, styles will be applied to the latest output row."
         if row is None: nrow = self.ws.max_row-1 # Correcting for 1-based indexing in OpenPyXL
@@ -92,15 +92,18 @@ class XLSXFile():
                 kwargs = {}
                 kwargs["bold"] = cellstyle.bold
                 kwargs["italic"] = cellstyle.italic
-                kwargs["color"] = cellstyle.fontcolor
+                if cellstyle.fontcolor:
+                    kwargs["color"] = cellstyle.fontcolor
                 self.font_index[cellstyle] = Font(**kwargs)
-            if cellstyle not in self.pattern_index:
-                self.pattern_index[cellstyle] = \
-                          PatternFill(fill_type = "solid",
-                                      start_color = cellstyle.bgcolor,
-                                      end_color = cellstyle.bgcolor)
-            cell.fill = self.pattern_index[cellstyle]
             cell.font = self.font_index[cellstyle]
+            if cellstyle.bgcolor:
+                if (cellstyle not in self.pattern_index):
+                    self.pattern_index[cellstyle] = \
+                              PatternFill(fill_type = "solid",
+                                          start_color = cellstyle.bgcolor,
+                                          end_color = cellstyle.bgcolor
+                                          )
+                cell.fill = self.pattern_index[cellstyle]
             
 
     def _format_save(self:Self, filepath:Path) -> None:

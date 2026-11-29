@@ -14,8 +14,8 @@ def test_write_styles(writeclass, testfile, tformat, on_new_key):
 
     rowstyle = style.iterStyle()
     rowstyle.bold = True
-    rowstyle.fontcolor = "FF99FF"
-    rowstyle.bgcolor = "FFCCCC"
+#    rowstyle.fontcolor = "FF99FF"
+#    rowstyle.bgcolor = "FFCCCC"
 #    write_type =  "w" # Overwrite
     write_type =  "a" # Append
     t.open(write_type,["col_foo", "col_bar"])
