@@ -15,7 +15,7 @@ log = logging.getLogger() # Set from main script if fancy logging is required.
 class ODSFile():    
     FORMAT_NAME = "ODS"
     SUFFIXES = [".ods"]
-    BOLDFONT = None #Font(bold=True)
+#    BOLDFONT = None #Font(bold=True)
 
     def __init__(self:Self):
         self._format_reset()
@@ -81,8 +81,12 @@ class ODSFile():
         self.table.set_row(nrow, row)
         self.no_data = False # Keep track if any data has been written
 
-    def format_set_row_font(self:Self, nrow:int, font):
-        pass
+    def format_set_row_styles(self:Self,
+                              stylerow: list[type_style],
+                              nrow:int = None):
+        "If nrow is not given, styles will be applied to the latest output row."
+        for cell in self.table.get_row(nrow):
+            pass
 
     def _format_save(self:Self, filepath:Path) -> None:
         # TODO: ERROR HANDLING ON BAD PATH

@@ -7,6 +7,7 @@ from datetime import datetime
 from .jkods import ODSFile
 from .jkxlsx import XLSXFile
 from .errors import sheetError
+from .style import Style
 from .base import new_column_action, WriteOnlySpreadsheet, Spreadsheet
 #from .mytyping import * # For type checking tools
 
@@ -22,6 +23,8 @@ class WriterBase(WriteOnlySpreadsheet):
 
     def __init__(self:Self, filename: str|Path): 
         super().__init__(filename)
+        self._reset()
+        self.hdrstyles = None
         self.field2col = {} # Maps column name to column number
         if self.SUFFIXES and Path(filename).suffix.lower() not in self.SUFFIXES: 
             raise sheetError(f"{self.FORMAT_NAME} inputput file name must end in {self.SUFFIXES[0]}. {self.fp} fails")
@@ -55,6 +58,7 @@ class WriterBase(WriteOnlySpreadsheet):
 
     def _reset(self:Self):
         self._opened = False
+        self.row = 0 
         self.fields = tuple()
         self.field2col = {} # Maps column name to column number
 
@@ -65,8 +69,9 @@ class WriterBase(WriteOnlySpreadsheet):
         self._saved = True
 
     def addrow(self:Self,
-               datarowdict: dict[str,object],
-               on_new_field:str
+               datarowdict: dict[str,type_style],
+               on_new_field:str,
+               styles: dict[str,type_style] = None,
                ) -> None:
         self._saved = False
         if not self.is_open:
@@ -95,6 +100,7 @@ class WriterBase(WriteOnlySpreadsheet):
                 raise sheetError(f"New column name, but no given way of adding columns specified. WriterCSV supports only swapping to a new file for now.")            
         outrow = self.prep_outrow(datarowdict)
         self.format_add_row(outrow)
+        self.row += 1
 #        self.save() # Saving after each insert is quite heavy!
 
     def on_insert_columns(self):
@@ -115,8 +121,8 @@ class WriterBase(WriteOnlySpreadsheet):
         # Reopen original filename for data
         self.open("w", fieldnames = newfields, *self.args, **self.kwargs) # Reopen as a new file
 
-    def prep_outrow(self, datarowdict): 
-        outrow = [""]*len(self.fields)
+    def prep_outrow(self, datarowdict, default=""): 
+        outrow = [default]*len(self.fields)
         for colname,value in datarowdict.items():
             pos = self.field2col[colname]
             outrow[pos] = str(value) if value else ""
@@ -128,8 +134,10 @@ class WriterBase(WriteOnlySpreadsheet):
             self.format_add_row(self.fields)
         else: # Update existing header line
             self.format_set_row_values(0, self.fields)
-        if self.BOLDFONT: 
-            self.format_set_row_font(0, self.BOLDFONT)
+        if self.hdrstyles:
+            defaultstyle = Style()
+            stylerow = prep_outrow(self.hdrstyles, defaultstyle)
+            self.format_set_row_styles(stylerow, 0)
         # Do not save just for a header, wait for a data row
 
     def close(self, save:bool = True) -> None:

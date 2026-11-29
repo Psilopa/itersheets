@@ -140,21 +140,25 @@ class WriteOnlySpreadsheet(Spreadsheet):
         raise NotImplementedError
 
     @abstractmethod        
-    def writeheader(self:Self) -> None:
+    def writeheader(self:Self, styles: dict[str,object] = None) -> None:
         raise NotImplementedError
    
     def add_row_from_dict(self:Self,
                           datarowdict: dict[str,object],
-                          on_new_key:str ) -> None:
+                          on_new_key: str,
+                          styles: dict[str,type_style] = None,
+                          ) -> None:
         """Write a row based on a dictionary of column_header: value items.
 
         If the column_header is not included in the existing file structure, raise a ValueError."""
-        self.addrow( json2printdict(datarowdict), on_new_key )
+        self.addrow( datarowdict, on_new_key,styles )
         
     def add_row_from_json(self:Self,
                           jsonstring: str,
-                          on_new_key:str  ) -> None:
-        self.addrow( json2printdict(jsonstring), on_new_key )
+                          on_new_key:str,
+                          styles: dict[str,type_style] = None,
+                          ) -> None:
+        self.addrow( json2printdict(jsonstring), on_new_key,styles )
 
     def move(self:Self, newpath, overwrite=False):
         if not self.exists: return # Nothing to do.

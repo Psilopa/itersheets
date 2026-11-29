@@ -75,8 +75,10 @@ class WriterCSV(WriterBase, CSVFile):
 
     def addrow(self:Self,
                datarowdict: dict[str,object],
-               on_new_field:str = new_column_action.NEWFILE
+               on_new_field:str = new_column_action.NEWFILE,
+               formatting: dict[str,object] = None,
                ) -> None:
+        # Formatting is just ignored by the CSV writer, but included for consistency
         WriterBase.addrow(self,datarowdict, on_new_field) # Default behavior
         self.save() # CSV saving is fast: we can save after each row
 
@@ -90,7 +92,8 @@ class WriterCSV(WriterBase, CSVFile):
     def format_add_row(self, outrow):
         self.writer.writerow(  outrow )
 
-    def writeheader(self:Self) -> None:
+    def writeheader(self:Self, formatting: dict[str,object] = None) -> None:
+        # Formatting is just ignored by the CSV writer, but included for consistency
         # TODO: ERROR STATE HANDLING
         if not self.is_empty: pass # Do not write a header if file already has material in it
         self._saved = False
