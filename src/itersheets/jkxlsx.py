@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Non-stdlib
 from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font
+from openpyxl.styles import Font, PatternFill
 
 # My own modules
 from .errors import sheetError
@@ -16,7 +16,6 @@ log = logging.getLogger() # Set from main script if fancy logging is required.
 class XLSXFile():
     FORMAT_NAME = "Excel"
     SUFFIXES = [".xlsx"]
-    BOLDFONT = Font(bold=True)
 
     def __init__(self:Self):
         self._format_reset()
@@ -25,12 +24,16 @@ class XLSXFile():
 
     def _format_is_empty(self:Self):
         if not self.ws: return True # Sanity check
+        if self.no_data: return True
         if self.ws.max_row <2: return True # NOTE Headers do not cound!
         return False
 
     def _format_reset(self:Self):
         self.wb = None
         self.ws = None # ODS Table  equivalent
+        self.no_data = False # Keep track if any data has been written
+        self.font_index = {} # Map my styles to XLS styles
+        self.pattern_index = {} # Map my styles to XLS styles
         
     def format_read_header(self:Self, filepath:Path) -> tuple:
         wb = load_workbook(filepath)
@@ -60,6 +63,7 @@ class XLSXFile():
     def format_add_row( self:Self, values:Sequence ):
         assert self.ws, "self.ws sould exist when we try to addrow()."
         self.ws.append( tuple(values) )
+        self.no_data = False # Keep track if any data has been written
 
     def format_get_row_values(self:Self, nrow:int) -> tuple:
         assert self.ws, "self.ws sould exist when we try to get row values."
@@ -70,11 +74,37 @@ class XLSXFile():
         assert self.ws, "self.ws sould exist when we try to writeheader()."
         for i in range(max_col):# 1-based indexing in Excel
             cell = self.ws.cell(row= nrow+1, column = i+1, value= values[i])
+        self.no_data = False # Keep track if any data has been written
                 
-    def format_set_row_font(self:Self, nrow:int, font):
+    def format_set_row_styles( self:Self,
+                               stylerow: Sequence[type_style],
+                               row:int|None = None ) -> None:
+        "If nrow is not given, styles will be applied to the latest output row."
+        if row is None: nrow = self.ws.max_row-1 # Correcting for 1-based indexing in OpenPyXL
+        else: nrow = row        
+        max_col = len(stylerow)
         assert self.ws, "self.ws sould exist when we try to writeheader()."
-        for cell in self.ws[nrow+1:nrow+1]:# 1-based indexing in Excel
-            cell.font = font
+        for i in range(max_col):# 1-based indexing in Excel
+            cell = self.ws.cell(row= nrow+1, column = i+1)
+            cellstyle = stylerow[i]
+            if cellstyle not in self.font_index:
+                # Create a XLSX Font ... note, on reopen, does not try to find
+                kwargs = {}
+                kwargs["bold"] = cellstyle.bold
+                kwargs["italic"] = cellstyle.italic
+                if cellstyle.fontcolor:
+                    kwargs["color"] = cellstyle.fontcolor
+                self.font_index[cellstyle] = Font(**kwargs)
+            cell.font = self.font_index[cellstyle]
+            if cellstyle.bgcolor:
+                if (cellstyle not in self.pattern_index):
+                    self.pattern_index[cellstyle] = \
+                              PatternFill(fill_type = "solid",
+                                          start_color = cellstyle.bgcolor,
+                                          end_color = cellstyle.bgcolor
+                                          )
+                cell.fill = self.pattern_index[cellstyle]
+            
 
     def _format_save(self:Self, filepath:Path) -> None:
         # TODO: ERROR HANDLING ON BAD PATH

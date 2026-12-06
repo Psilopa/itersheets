@@ -15,10 +15,16 @@ class CSVFile:
     FORMAT_NAME = "CSV"
     SUFFIXES = [".csv"]
     BOLDFONT = None
-
+    # Styling functions for CSV: cant do anything, here just for consistency
+    def format_set_row_styles(self:Self,
+                              stylerow: Sequence[type_style],
+                              nrow:int|None = None) -> None:
+        pass
+        
 class WriterCSV(WriterBase, CSVFile): 
     # TODO: Convert to use the DictWriter class (needs data-pre-work to handle duplicate 'keys')
     """ """
+    hdrstyles = None # Dummy variable to consistency
     def __init__(self:Self, filename: str|Path, **kwargs:dict ):
         """Accept the same keyword arguments as pathlib.Path.open()."""
         WriterBase.__init__(self,filename)
@@ -52,7 +58,11 @@ class WriterCSV(WriterBase, CSVFile):
              fieldnames:Sequence[str] = tuple(),
              *args,
              **kwargs:dict) -> None:
-        """Opens a CSV file for writing. Passes all arguments to csv.DictWriter()."""
+        """Opens a CSV file for writing.
+        Arguments:
+            mode - string. File writing mode as in open().
+        Any other arguments and keywords are passed to 
+        csv.DictWriter()."""
         self.args = args # Keep a copy in case we need to reopen
         self.kwargs = kwargs # Keep a copy in case we need to reopen
         # If file exists, use first row as columns
@@ -62,32 +72,36 @@ class WriterCSV(WriterBase, CSVFile):
         else:
             self.fields = fieldnames
         self.file = self.fp.open(mode, # Append mode
-                                 *args,
                                  encoding = self.encoding,
                                  newline = self.newline,
                                  errors = self.errors                                 
                                  )
-        self.writer = csv.DictWriter(self.file,*args,self.fields, **kwargs)
+        self.writer = csv.DictWriter(self.file, self.fields, *args, **kwargs)
         self._opened = True
 
     def addrow(self:Self,
                datarowdict: dict[str,object],
-               on_new_field:str = new_column_action.NEWFILE
+               on_new_field:str = new_column_action.NEWFILE,
                ) -> None:
+        # Formatting is just ignored by the CSV writer, but included for consistency
         WriterBase.addrow(self,datarowdict, on_new_field) # Default behavior
         self.save() # CSV saving is fast: we can save after each row
+
+    def add_style(self:Self,styles: dict[str,type_style]) -> None:
+        pass
 
     def on_insert_columns(self):
         raise NotImplementedError("WriterCSV() does not yet support column insertion.")
 
-    def prep_outrow(self, row):
-        #Overrides writerbase version
-        return row
+    def prep_outrow(self:Self, datarowdict:dict[str,object], empty=""): 
+        #Overrides writerbase version. Nothing to do for CSV
+        return datarowdict
     
     def format_add_row(self, outrow):
         self.writer.writerow(  outrow )
 
-    def writeheader(self:Self) -> None:
+    def writeheader(self:Self, formatting: dict[str,object] = None) -> None:
+        # Formatting is just ignored by the CSV writer, but included for consistency
         # TODO: ERROR STATE HANDLING
         if not self.is_empty: pass # Do not write a header if file already has material in it
         self._saved = False
@@ -109,6 +123,7 @@ class ReaderCSV(ReadOnlySpreadsheet, CSVFile):
 
     def open(self:Self, *args, **kwargs) -> None:
         """Opens a CSV file for reading. Passes all arguments to csv.reader()."""
+        self._opened = False
         if not self.exists:
             raise sheetError(f"Could not access file {self.fp}.")
         self.file = self.fp.open("r",

@@ -2,7 +2,10 @@
 # STDlib
 from abc import ABC, abstractmethod
 from pathlib import Path
-import logging, json, itertools
+import logging
+import json
+import itertools
+#from pprint import pformat
 
 # My own modules
 from .mytyping import * # For type checking tools
@@ -42,7 +45,20 @@ def list2printvalues( mylist: Collection[dict] )-> str:
 
 
 class Spreadsheet(ABC):
-    def __init__(self:Self, filename: str|Path, **kwargs:dict ) : 
+    """Spreadsheet abstract base class."""
+    def __init__(self:Self, filename: str|Path, **kwargs:dict ) :
+        """Constructor. Generic file properies, especially the encoding,
+        are set here.
+
+        Arguments:
+        filename: string or Path - the target file.
+
+        Keyword arguments: As in pathlib.Path.open(), but with the following
+        defaults:
+        encoding = itersheets.base.default.ENCODING
+        errors = itersheets.base.default.ENCODING_ERRORS
+        newline = itersheets.base.default.NEWLINE
+        """
         self.encoding = kwargs.get("encoding",default.ENCODING)
         self.newline = kwargs.get("newline",default.NEWLINE)
         self.errors = kwargs.get("errors",default.ENCODING_ERRORS)
@@ -92,6 +108,7 @@ class Spreadsheet(ABC):
 # ------------ WRITE ONLY SPREADSHEETS -------------    
 class WriteOnlySpreadsheet(Spreadsheet):
     def __init__(self:Self, filename: str|Path, **kwargs:dict ):
+        __doc__ = ReadOnlySpreadsheet.__doc__
         super().__init__(filename, **kwargs)
         self._saved = False
 
@@ -99,9 +116,9 @@ class WriteOnlySpreadsheet(Spreadsheet):
     def is_saved(self:Self) -> bool: return self._saved
 
     @abstractmethod        
-    def open(self:Self,mode,
+    def open(self:Self,mode:str,
              fieldnames:Sequence[str] = tuple(),
-             *args,
+             *args:Sequence,
              **kwargs:dict) -> None:
         raise NotImplementedError
 
@@ -116,48 +133,65 @@ class WriteOnlySpreadsheet(Spreadsheet):
         raise NotImplementedError
         
     @abstractmethod        
-    def addrow(self:Self,
+    def add_row(self:Self,
                datarowdict: dict[str,object],
                on_new_field:str 
                ) -> None:
         raise NotImplementedError
 
+    @abstractmethod        
+    def add_style(self:Self,styles: dict[str,type_style]): 
+        raise NotImplementedError
+
+    @abstractmethod        
+    def writeheader(self:Self) -> None:
+        raise NotImplementedError
    
     def add_row_from_dict(self:Self,
-                           datarowdict: dict[str,object],
-                           on_new_key:str ) -> None:
+                          datarowdict: dict[str,object],
+                          on_new_key: str,
+                          ) -> None:
         """Write a row based on a dictionary of column_header: value items.
 
         If the column_header is not included in the existing file structure, raise a ValueError."""
-        self.addrow( json2printdict(datarowdict), on_new_key )
+        self.add_row( datarowdict, on_new_key )
         
-    def add_row_from_json(self:Self, datarowdict: dict[str,object],
-                           on_new_key:str  ) -> None:
-        self.addrow( json2printdict(datarowdict), on_new_key )
+    def add_row_from_json(self:Self,
+                          jsonstring: str,
+                          on_new_key:str,
+                          ) -> None:
+        self.add_row( json2printdict(jsonstring), on_new_key )
+
 
     def move(self:Self, newpath, overwrite=False):
         if not self.exists: return # Nothing to do.
         if newpath.exists() and not overwrite:
             raise sheetError(f"Will not overwrite {newpath}")
         self.fp.replace(newpath)
+
+    # Shorter aliases for row access functions
+    dict2row = add_row_from_dict
+    
+        
 # -------------- READING ----------------
 class ReadOnlySpreadsheet(Spreadsheet):
     def __init__(self:Self, filename: str|Path, **kwargs:dict) :
+        __doc__ = ReadOnlySpreadsheet.__doc__
         super().__init__(filename, **kwargs)
 
     @abstractmethod        
     def open(self:Self, *args, **kwargs) -> None:
-        self._opened = True
-
-    # Iteration methods
-    def __iter__(self):
-        "Should set up a starting point for iteration"
-        return self
+        raise NotImplementedError
 
     @abstractmethod        
     def __next__(self:Self):
         "Next row as a list"
         raise NotImplementedError
+
+    # Iteration methods
+    def __iter__(self):
+        "Should set up a starting point for iteration"
+        return self
 
     def dictrows(self:Self):
         """An iterator returning rows as a dictionary of column_header: cell value pairs.

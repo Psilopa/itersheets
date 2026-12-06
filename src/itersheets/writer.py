@@ -7,6 +7,7 @@ from datetime import datetime
 from .jkods import ODSFile
 from .jkxlsx import XLSXFile
 from .errors import sheetError
+from .style import iterStyle
 from .base import new_column_action, WriteOnlySpreadsheet, Spreadsheet
 #from .mytyping import * # For type checking tools
 
@@ -22,16 +23,23 @@ class WriterBase(WriteOnlySpreadsheet):
 
     def __init__(self:Self, filename: str|Path): 
         super().__init__(filename)
+        self._reset()
+        self._hdrstyles = None
         self.field2col = {} # Maps column name to column number
         if self.SUFFIXES and Path(filename).suffix.lower() not in self.SUFFIXES: 
             raise sheetError(f"{self.FORMAT_NAME} inputput file name must end in {self.SUFFIXES[0]}. {self.fp} fails")
+
+    def _reset(self:Self):
+        self._opened = False
+        self.fields = tuple()
+        self.field2col = {} # Maps column name to column number
 
     @Spreadsheet.is_empty.getter
     #We need to reimplement this as Sheet Writers do not always exist as a file right away
     def is_empty(self:Self) -> bool:
         return self._format_is_empty()
         
-    # BASE ABSTRACT METHOD IMPLEMENTATIONS
+    #  METHOD REIMPLEMENTATIONS
     def open(self:Self,mode,
              fieldnames:Sequence[str] = tuple(),
              *args,
@@ -40,6 +48,8 @@ class WriterBase(WriteOnlySpreadsheet):
         self.args = args # Keep a copy in case we need to reopen
         self.kwargs = kwargs # Keep a copy in case we need to reopen
             
+        # If mode = "w", make sure the old file is deleted
+        if mode == "w" and self.fp.exists(): self.fp.unlink() 
         # If file exists, use first row as columns
         if self.exists:
             self.format_open(self.fp)
@@ -51,20 +61,26 @@ class WriterBase(WriteOnlySpreadsheet):
         self.field2col = self.format_map_fields_to_columns(self.fields)        
         self._opened = True
 
-    def _reset(self:Self):
-        self._opened = False
-        self.fields = tuple()
-        self.field2col = {} # Maps column name to column number
-
+    @property
+    def hdrstyles(self:Self) -> dict[str,type_style]|None:
+        return self._hdrstyles
+        
+    @hdrstyles.setter
+    def hdrstyles(self:Self, styles:dict[str,type_style]) -> None:
+        self._hdrstyles = styles
+        stylerow = self.prep_outrow(self.hdrstyles, iterStyle() )
+        # Apply style to 1st row
+        self.format_set_row_styles(stylerow,0)        
+        
     def save(self:Self) -> None:
         if self._saved: return # Nothing to do
         self._saved = False
         self._format_save(self.fp)
         self._saved = True
 
-    def addrow(self:Self,
-               datarowdict: dict[str,object],
-               on_new_field:str
+    def add_row(self:Self,
+               datarowdict: dict[str,type_style],
+               on_new_field:str,
                ) -> None:
         self._saved = False
         if not self.is_open:
@@ -95,7 +111,11 @@ class WriterBase(WriteOnlySpreadsheet):
         self.format_add_row(outrow)
 #        self.save() # Saving after each insert is quite heavy!
 
-    def on_insert_columns(self):
+    def add_style(self:Self, styles: dict[str,type_style]): 
+        stylerow = self.prep_outrow(styles, iterStyle() )
+        self.format_set_row_styles(stylerow)
+
+    def on_insert_columns(self:Self):
         self.field2col = { k:v for k,v in zip(self.fields, range(len(self.fields))) } 
         self.writeheader()
 
@@ -113,11 +133,12 @@ class WriterBase(WriteOnlySpreadsheet):
         # Reopen original filename for data
         self.open("w", fieldnames = newfields, *self.args, **self.kwargs) # Reopen as a new file
 
-    def prep_outrow(self, datarowdict): 
-        outrow = [""]*len(self.fields)
+    def prep_outrow(self:Self, datarowdict:dict[str,object], empty=""): 
+        outrow = [empty]*len(self.fields)
         for colname,value in datarowdict.items():
             pos = self.field2col[colname]
-            outrow[pos] = str(value) if value else ""
+            outrow[pos] = value if value else empty
+#            outrow[pos] = str(value) if value else empty
         return outrow
 
     def writeheader(self:Self) -> None:
@@ -126,7 +147,10 @@ class WriterBase(WriteOnlySpreadsheet):
             self.format_add_row(self.fields)
         else: # Update existing header line
             self.format_set_row_values(0, self.fields)
-        if self.BOLDFONT: self.format_set_row_font(0, self.BOLDFONT)
+        if self.hdrstyles:
+            defaultstyle = iterStyle()
+            stylerow = self.prep_outrow(self.hdrstyles, defaultstyle)
+            self.format_set_row_styles(stylerow, 0)
         # Do not save just for a header, wait for a data row
 
     def close(self, save:bool = True) -> None:

@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 
 # Non-stdlib
-from odfdo import Document, Row, Table
+from odfdo import Document, Row, Table, Style
 
 # My own modules
 from .errors import sheetError
@@ -15,19 +15,22 @@ log = logging.getLogger() # Set from main script if fancy logging is required.
 class ODSFile():    
     FORMAT_NAME = "ODS"
     SUFFIXES = [".ods"]
-    BOLDFONT = None #Font(bold=True)
+#    BOLDFONT = None #Font(bold=True)
+
     def __init__(self:Self):
-        self._format_reset()
+        self._format_reset()        
         if self.SUFFIXES and self.fp.suffix.lower() not in self.SUFFIXES: 
             raise sheetError(f"{self.FORMAT_NAME} inputput file name must end in {self.SUFFIXES[0]}. {self.fp} fails")
 
     def _format_is_empty(self:Self):
-        if not self.table: return True # Sanity check
+        if self.no_data or (not self.table): return True 
         else: return False
 
     def _format_reset(self:Self):
         self.wb = None
+        self.style_index = {} # Map my styles to ODS styles
         self.table = None
+        self.no_data = True # Keep track if any data has been written
         
     def format_read_header(self:Self, filepath:Path) -> tuple:
         tmpwb = Document(filepath)
@@ -66,6 +69,7 @@ class ODSFile():
         for n in range(len(values)):
             row.set_value(n, values[n])
         self.table.append(row)
+        self.no_data = False # Keep track if any data has been written
 
     def format_get_row_values(self:Self, nrow:int) -> tuple:
         assert self.table, "Self.table should exist when we ask for row values."
@@ -76,9 +80,30 @@ class ODSFile():
         row = self.table.get_row(nrow)
         row.set_values(values)
         self.table.set_row(nrow, row)
+        self.no_data = False # Keep track if any data has been written
 
-    def format_set_row_font(self:Self, nrow:int, font):
-        pass
+
+    def format_set_row_styles(self:Self,
+                              stylerow: Sequence[type_style],
+                              nrow:int|None = None) -> None:
+        "If nrow is not given, styles will be applied to the latest output row."
+#        if row is None: nrow = self.ws.max_row-1 # Correcting for 1-based indexing in OpenPyXL
+#        else: nrow = row        
+        # TODO: DOESNT WORK
+        for i, cell in enumerate(self.table.get_row(nrow).cells):
+            # Convert itrsheets.style.Style to odfdo
+            cellstyle = stylerow[i]
+            if cellstyle not in self.style_index:
+                # Create a ODS styke
+                kwargs = {}
+                if cellstyle.bold: 
+                    kwargs["bold"] = True
+                odsstyle = Style(family="table-cell", **kwargs, background_color = "red")
+                style_name = self.wb.insert_style(odsstyle, automatic=True)
+                self.style_index[cellstyle] = style_name
+                print("ADDING STYLE", self.style_index[cellstyle] )
+            ods_style = self.style_index[cellstyle] 
+            cell.style = ods_style
 
     def _format_save(self:Self, filepath:Path) -> None:
         # TODO: ERROR HANDLING ON BAD PATH
