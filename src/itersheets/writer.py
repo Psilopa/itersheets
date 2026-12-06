@@ -21,8 +21,12 @@ def sanitize_filename(text:str) -> str:
 # -------------- Shared code for XLSX and ODS implementation --------------
 class WriterBase(WriteOnlySpreadsheet):
 
-    def __init__(self:Self, filename: str|Path): 
+    def __init__(self:Self, filename: str|Path, save_after: int|None = None):
+        if save_after is not None:
+            if isinstance(save_after, bool) or not isinstance(save_after, int) or save_after < 1:
+                raise ValueError("save_after must be a positive integer or None.")
         super().__init__(filename)
+        self.save_after = save_after
         self._reset()
         self._hdrstyles = None
         self.field2col = {} # Maps column name to column number
@@ -33,6 +37,7 @@ class WriterBase(WriteOnlySpreadsheet):
         self._opened = False
         self.fields = tuple()
         self.field2col = {} # Maps column name to column number
+        self._unsaved_rows = 0
 
     @Spreadsheet.is_empty.getter
     #We need to reimplement this as Sheet Writers do not always exist as a file right away
@@ -77,6 +82,7 @@ class WriterBase(WriteOnlySpreadsheet):
         self._saved = False
         self._format_save(self.fp)
         self._saved = True
+        self._unsaved_rows = 0
 
     def add_row(self:Self,
                datarowdict: dict[str,type_style],
@@ -109,7 +115,9 @@ class WriterBase(WriteOnlySpreadsheet):
                 raise sheetError(f"New column name, but no given way of adding columns specified. WriterCSV supports only swapping to a new file for now.")            
         outrow = self.prep_outrow(datarowdict)
         self.format_add_row(outrow)
-#        self.save() # Saving after each insert is quite heavy!
+        self._unsaved_rows += 1
+        if self.save_after is not None and self._unsaved_rows >= self.save_after:
+            self.save()
 
     def add_style(self:Self, styles: dict[str,type_style]): 
         stylerow = self.prep_outrow(styles, iterStyle() )
@@ -160,11 +168,11 @@ class WriterBase(WriteOnlySpreadsheet):
 
 #------------------ EXCEL SPECIFIC STUFF -------------
 class WriterXLSX(WriterBase, XLSXFile): 
-    def __init__(self:Self, filename: str|Path): 
-        WriterBase.__init__(self,filename)
+    def __init__(self:Self, filename: str|Path, save_after: int|None = None):
+        WriterBase.__init__(self, filename, save_after=save_after)
         XLSXFile.__init__(self)
 #------------------ ODS SPECIFIC STUFF -------------
 class WriterODS(WriterBase, ODSFile): 
-    def __init__(self:Self, filename: str|Path): 
-        WriterBase.__init__(self,filename)
+    def __init__(self:Self, filename: str|Path, save_after: int|None = None):
+        WriterBase.__init__(self, filename, save_after=save_after)
         ODSFile.__init__(self)

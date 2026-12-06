@@ -25,9 +25,9 @@ class WriterCSV(WriterBase, CSVFile):
     # TODO: Convert to use the DictWriter class (needs data-pre-work to handle duplicate 'keys')
     """ """
     hdrstyles = None # Dummy variable to consistency
-    def __init__(self:Self, filename: str|Path, **kwargs:dict ):
+    def __init__(self:Self, filename: str|Path, save_after: int|None = 1, **kwargs:dict ):
         """Accept the same keyword arguments as pathlib.Path.open()."""
-        WriterBase.__init__(self,filename)
+        WriterBase.__init__(self, filename, save_after=save_after)
         CSVFile.__init__(self)
         if self.SUFFIXES and Path(filename).suffix.lower() not in self.SUFFIXES: 
             raise sheetError(f"{self.FORMAT_NAME} inputput file name must end in {self.SUFFIXES[0]}. {self.fp} fails")
@@ -39,6 +39,8 @@ class WriterCSV(WriterBase, CSVFile):
         if self.file: self.file.flush() # Write data to file immediately
 
     def _format_is_empty(self:Self):
+        if getattr(self, "_no_data", None) is not None:
+            return self._no_data
         if not self.exists: return True
         return self.fp.is_file() and ( self.fp.stat().st_size == 0 )
     # ------- ABSTRACT METHOD IMPLEMENTATIONS -----------
@@ -65,27 +67,25 @@ class WriterCSV(WriterBase, CSVFile):
         csv.DictWriter()."""
         self.args = args # Keep a copy in case we need to reopen
         self.kwargs = kwargs # Keep a copy in case we need to reopen
-        # If file exists, use first row as columns
-        if not self.is_empty:
-           # Get column data from existing file
-           self.fields = self._read_header() + tuple(fieldnames)
-        else:
+        # If file exists and not overwriting, use first row as columns
+        if mode.startswith("w"):
+            self._no_data = True
             self.fields = fieldnames
+        else:
+            self._no_data = (not self.exists) or (self.fp.is_file() and self.fp.stat().st_size == 0)
+            if not self._no_data:
+                # Get column data from existing file
+                self.fields = self._read_header() + tuple(fieldnames)
+            else:
+                self.fields = fieldnames
         self.file = self.fp.open(mode, # Append mode
                                  encoding = self.encoding,
                                  newline = self.newline,
                                  errors = self.errors                                 
                                  )
         self.writer = csv.DictWriter(self.file, self.fields, *args, **kwargs)
+        self._unsaved_rows = 0
         self._opened = True
-
-    def addrow(self:Self,
-               datarowdict: dict[str,object],
-               on_new_field:str = new_column_action.NEWFILE,
-               ) -> None:
-        # Formatting is just ignored by the CSV writer, but included for consistency
-        WriterBase.addrow(self,datarowdict, on_new_field) # Default behavior
-        self.save() # CSV saving is fast: we can save after each row
 
     def add_style(self:Self,styles: dict[str,type_style]) -> None:
         pass
@@ -99,6 +99,7 @@ class WriterCSV(WriterBase, CSVFile):
     
     def format_add_row(self, outrow):
         self.writer.writerow(  outrow )
+        self._no_data = False
 
     def writeheader(self:Self, formatting: dict[str,object] = None) -> None:
         # Formatting is just ignored by the CSV writer, but included for consistency
@@ -107,9 +108,7 @@ class WriterCSV(WriterBase, CSVFile):
         self._saved = False
         # Can update  self.writer.fieldnames as long as header has not yet been written.
         self.writer.writeheader()
-        assert self.file, "Should not save if file has not been opened yet!"
-        self.save() # Write data to file immediately
-        self._saved = True
+        self._no_data = False
 
 
 class ReaderCSV(ReadOnlySpreadsheet, CSVFile): 
