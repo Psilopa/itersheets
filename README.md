@@ -14,7 +14,6 @@ As the name suggests, all row operations are done in one sweep, one row at a tim
 At least for now, itersheets is not directly available from the standard Python Package Index (PyPI). You'll have to do an extra stem to use it.
 
 - Download source code and extract the ZIP package (or use git)
-- In the main directory (with pyproject.toml etc), run 
 - In the directory where the pyconfig.toml file is, run ```pip install .```
  
 # Basic usage
