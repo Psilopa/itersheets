@@ -1,7 +1,7 @@
 # Itersheets
-Reading and writing of basic tabular data line-line line with an uniform API for CVS, ODS and XLSX files.
+Reading and writing of basic tabular data row by row with an uniform API for CVS, ODS and XLSX files.
 
-As the name suggests, all row operations are done in one sweep row-by-row. No random access is allowed.
+As the name suggests, all row operations are done in one sweep, one row at a time. No random access is allowed.
 
 **Work in progress for now**! The current version assumes files have unique values in on the 1st line (which allows output as dictionaries). Future versions can hopefully release this condition or make it optional.
 
