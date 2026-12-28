@@ -1,9 +1,11 @@
 # STDlib
 import logging
+from copy import copy
 from pathlib import Path
 
 # Non-stdlib
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell import Cell
 from openpyxl.styles import Font, PatternFill
 
 # My own modules
@@ -12,6 +14,17 @@ from .base import ReadOnlySpreadsheet
 #from .mytyping import * # For type checking tools
 
 log = logging.getLogger() # Set from main script if fancy logging is required.
+
+
+def _multiline(value):
+    return isinstance(value, str) and ("\n" in value or "\r" in value)
+
+
+def _wrap_text(cell):
+    alignment = copy(cell.alignment)
+    alignment.wrap_text = True
+    cell.alignment = alignment
+
 
 class XLSXFile():
     FORMAT_NAME = "Excel"
@@ -62,7 +75,14 @@ class XLSXFile():
     
     def format_add_row( self:Self, values:Sequence ):
         assert self.ws, "self.ws sould exist when we try to addrow()."
-        self.ws.append( tuple(values) )
+        # Style multiline cells before append so we don't rescan the sheet for max_row.
+        row = []
+        for value in values:
+            if _multiline(value):
+                value = Cell(self.ws, value=value)
+                _wrap_text(value)
+            row.append(value)
+        self.ws.append(row)
         self.no_data = False # Keep track if any data has been written
 
     def format_get_row_values(self:Self, nrow:int) -> tuple:
@@ -74,6 +94,8 @@ class XLSXFile():
         assert self.ws, "self.ws sould exist when we try to writeheader()."
         for i in range(max_col):# 1-based indexing in Excel
             cell = self.ws.cell(row= nrow+1, column = i+1, value= values[i])
+            if _multiline(values[i]):
+                _wrap_text(cell)
         self.no_data = False # Keep track if any data has been written
                 
     def format_set_row_styles( self:Self,
